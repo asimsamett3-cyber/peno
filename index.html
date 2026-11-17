@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Sana Özel 🌸</title>
+  <meta name="description" content="Senin için küçük bir sürpriz: yavaşça açılan bir şakayık çiçeği." />
+  <meta name="theme-color" content="#1c0512" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:title" content="Sana Özel 🌸" />
+  <meta property="og:description" content="Senin için küçük bir sürprizim var..." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Cg%20transform='translate(32%2036)'%3E%3Cg%20fill='%23e78fb3'%3E%3Cellipse%20cx='0'%20cy='-13'%20rx='9'%20ry='14'/%3E%3Cellipse%20cx='0'%20cy='-13'%20rx='9'%20ry='14'%20transform='rotate(72)'/%3E%3Cellipse%20cx='0'%20cy='-13'%20rx='9'%20ry='14'%20transform='rotate(144)'/%3E%3Cellipse%20cx='0'%20cy='-13'%20rx='9'%20ry='14'%20transform='rotate(216)'/%3E%3Cellipse%20cx='0'%20cy='-13'%20rx='9'%20ry='14'%20transform='rotate(288)'/%3E%3C/g%3E%3Cg%20fill='%23f6c6d8'%3E%3Cellipse%20cx='0'%20cy='-8'%20rx='6'%20ry='9'%20transform='rotate(36)'/%3E%3Cellipse%20cx='0'%20cy='-8'%20rx='6'%20ry='9'%20transform='rotate(108)'/%3E%3Cellipse%20cx='0'%20cy='-8'%20rx='6'%20ry='9'%20transform='rotate(180)'/%3E%3Cellipse%20cx='0'%20cy='-8'%20rx='6'%20ry='9'%20transform='rotate(252)'/%3E%3Cellipse%20cx='0'%20cy='-8'%20rx='6'%20ry='9'%20transform='rotate(324)'/%3E%3C/g%3E%3Ccircle%20r='5'%20fill='%23ffd267'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="module" src="./script.js"></script>
+</head>
+<body data-state="bud">
+
+  <!-- Cinematic backdrop -->
+  <div class="bg" aria-hidden="true">
+    <div class="bg-beam"></div>
+    <div class="bg-vignette"></div>
+    <div class="bg-grain"></div>
+  </div>
+
+  <!-- Ambient dust, sparkles and floating hearts -->
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <!-- Soft light that follows the cursor on desktop -->
+  <div id="cursorLight" aria-hidden="true"></div>
+
+  <!-- Optional music box — never autoplays -->
+  <button id="musicToggle" class="music-toggle" type="button" aria-pressed="false" aria-label="Müziği aç" title="Müziği aç">
+    <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+      <line x1="3" y1="3" x2="21" y2="21" class="mute-slash" />
+    </svg>
+    <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+    </svg>
+  </button>
+
+  <main class="scene">
+
+    <!-- First screen: the closed bud and the invitation -->
+    <header class="intro" id="intro">
+      <p class="eyebrow">
+        <span class="orn" aria-hidden="true"></span>
+        <span id="eyebrowText">SANA ÖZEL</span>
+        <span class="orn" aria-hidden="true"></span>
+      </p>
+      <h1 class="intro-title" id="introTitle">Senin için küçük bir sürprizim var...</h1>
+      <button id="bloomBtn" class="btn btn-bloom" type="button">
+        <span id="bloomBtnText">Çiçeği aç 🌸</span>
+      </button>
+    </header>
+
+    <!-- The peony, always centred -->
+    <figure class="stage" id="stage">
+      <div class="stage-glow" aria-hidden="true"></div>
+      <div class="stage-tilt" id="stageTilt"><!-- the SVG peony is grown here by script.js --></div>
+    </figure>
+
+    <!-- The message, revealed after the bloom -->
+    <section class="message" id="message" role="status" aria-live="polite">
+      <div class="message-inner">
+        <svg class="message-orn" viewBox="0 0 140 12" aria-hidden="true">
+          <path d="M2 6h50" stroke="currentColor" stroke-width="1" opacity="0.5" />
+          <path d="M70 1.5l4.5 4.5-4.5 4.5-4.5-4.5z" fill="currentColor" opacity="0.9" />
+          <path d="M88 6h50" stroke="currentColor" stroke-width="1" opacity="0.5" />
+        </svg>
+        <div id="messageLines"></div>
+        <p class="signature" id="signature"></p>
+        <button id="replayBtn" class="btn btn-ghost" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+          </svg>
+          <span id="replayText">Tekrar izle</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <noscript>
+    <div class="noscript">
+      <p>Bu küçük hediye, çiçeğin açılışını izleyebilmen için JavaScript kullanıyor. Lütfen JavaScript'i etkinleştir. 🌸</p>
+    </div>
+  </noscript>
+
+</body>
+</html>
