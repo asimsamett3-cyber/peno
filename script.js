@@ -15,11 +15,12 @@ export const CONFIG = {
   introText: 'Senin için küçük bir sürprizim var...',
   bloomButtonText: 'Çiçeği aç 🌸',
   messageLines: [
-    'Her çiçeğin bir anlamı var derler.',
-    'Benim için bu şakayık, güzelliği ve mutluluğu hatırlatıyor.',
-    'Tıpkı senin gibi...'
+    'Senin kadar güzel olmasa da bu şakayık senin için,',
+    'Eğer bana evet dersen, baştan aşağı mutluluk olurum.',
+    'Bırakırım şairliği, şairlik zaten mutsuz adam işi.',
+    'Senden âlâ şiir mi var? Senin yüzünden âlâ?'
   ],
-  signature: 'İyi ki varsın. ❤️',
+  signature: 'İyi ki varsın.',
   replayButtonText: 'Tekrar izle',
   musicOffLabel: 'Müziği aç',                  // shown while music is off
   musicOnLabel: 'Müziği kapat',                // shown while music is on
