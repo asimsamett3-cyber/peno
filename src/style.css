@@ -1,0 +1,12 @@
+* { box-sizing: border-box; }
+html, body, #experience { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+#experience { position: relative; height: 100vh; height: 100dvh; }
+#scene { display: block; width: 100%; height: 100%; }
+#status { position: absolute; inset: 0; display: grid; place-items: center; color: #d6dce1; font: 14px system-ui, sans-serif; }
+#status[hidden] { display: none; }
+#fullscreen { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #ffffff38; border-radius: 50%; background: #101914a6; color: #f2f4ed; cursor: pointer; }
+#fullscreen:hover { background: #26392c; }
+#fullscreen:focus-visible { outline: 2px solid #ffcf66; outline-offset: 3px; }
+#fullscreen svg { width: 20px; height: 20px; }
+.collapse, :fullscreen .expand { display: none; }
+:fullscreen .collapse { display: initial; }
