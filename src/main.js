@@ -140,7 +140,79 @@ function start(bytes) {
   }
   let sceneTarget, cellTarget, cols = 1, rows = 1, aspect = 1, worldH = 686;
   let pixelScale = 1, elapsed = 0, previous = 0, raf = 0, lost = false;
+  let startTime = performance.now(), turnAngle = 0, lift = 0, tilt = 0, manualPlayback = false;
+  let cardRequest = null, cardFocused = false;
+  const readButton = document.querySelector('#read-card');
+  const card = document.querySelector('#gift-card');
+  const cardContent = card.querySelector('.card-content');
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  function smooth(x) {
+    const u = Math.max(0, Math.min(1, x));
+    return u * u * (3 - 2 * u);
+  }
+  function freeRotation(seconds) {
+    const t = Math.max(0, seconds - 5.2), ramp = 1.5, v = Math.min(1, t / ramp), speed = .48;
+    return {
+      angle: speed * (t < ramp ? ramp * (v ** 3 - .5 * v ** 4) : t - ramp / 2),
+      velocity: speed * smooth(v)
+    };
+  }
+  function updateTimeline() {
+    const rise = smooth((elapsed - 3) / 2.2);
+    lift = rise * (52 + 2.5 * Math.sin(Math.max(0, elapsed - 5.2) * 1.35));
+    turnAngle = freeRotation(elapsed).angle;
+    tilt = 0;
+    if (cardRequest && !cardRequest.reduced) {
+      const r = cardRequest, since = elapsed - r.at;
+      const u = Math.max(0, Math.min(1, since / r.duration));
+      // Hermite interpolation preserves the current turn speed and stops facing forward.
+      turnAngle = r.angle + (r.target - r.angle) * smooth(u) +
+        r.velocity * r.duration * (u ** 3 - 2 * u ** 2 + u);
+      tilt = -.20 * smooth((since - .25) / 1.5);
+    } else if (cardRequest?.reduced) {
+      turnAngle = 0; lift = 0;
+    }
+    const showRead = !cardRequest && (elapsed >= 5.2 || (motion.matches && !manualPlayback));
+    if (readButton.hidden === showRead) readButton.hidden = !showRead;
+    updateCard();
+  }
+  function updateCard() {
+    if (!cardRequest) {
+      if (!card.hidden) card.hidden = true;
+      cardFocused = false;
+      return;
+    }
+    const r = cardRequest;
+    const raw = r.reduced ? 1 : Math.max(0, Math.min(1,
+      (elapsed - r.at - r.duration * .75 - .65) / 2.4));
+    if (raw <= 0) return;
+    const progress = smooth(raw);
+    // Project the bouquet's front-center point using the same transforms as the shader.
+    let x = 0, y = 405, z = 92;
+    const rise = Math.max(0, (528 - y) / 330);
+    x += 3 * rise ** 1.5 * Math.sin(3.556 - 1.8 * rise) +
+      4 * rise ** 1.4 * Math.sin(elapsed * .75 + y * .008);
+    const rx = Math.cos(turnAngle) * x + Math.sin(turnAngle) * z;
+    const rz = -Math.sin(turnAngle) * x + Math.cos(turnAngle) * z;
+    x = rx; y -= 528;
+    const ty = Math.cos(tilt) * y - Math.sin(tilt) * rz;
+    z = Math.sin(tilt) * y + Math.cos(tilt) * rz;
+    y = ty + 528 - lift;
+    const perspective = 1100 / (1100 - z);
+    const originX = .5 + x * perspective / (worldH * aspect);
+    const originY = .5 + (y - 408) * perspective / worldH;
+    const destX = aspect > 1.15 ? .68 : .5, destY = aspect > 1.15 ? .37 : .31;
+    card.hidden = false;
+    card.style.left = (100 * (originX + (destX - originX) * progress)) + '%';
+    card.style.top = (100 * (originY + (destY - originY) * progress)) + '%';
+    card.style.opacity = smooth(raw / .24);
+    card.style.transform = `translate(-50%, -50%) perspective(850px) rotateX(${-65 * (1 - progress)}deg) rotateY(${-22 * (1 - progress)}deg) rotateZ(${-12 + 9 * progress}deg) scale(${.18 + .82 * progress})`;
+    cardContent.style.opacity = smooth((raw - .30) / .5);
+    if (raw === 1 && !cardFocused) {
+      cardFocused = true;
+      card.focus({ preventScroll: true });
+    }
+  }
   function resize() {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -161,6 +233,7 @@ function start(bytes) {
   function f(p, n, v) { gl.uniform1f(p.loc(n), v); }
   function common(p) {
     f(p, 'worldH', worldH); f(p, 'aspect', aspect); f(p, 'time', elapsed);
+    f(p, 'turnAngle', turnAngle); f(p, 'lift', lift); f(p, 'tilt', tilt);
   }
   function bindTexture(tex, unit, p, name) {
     gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -180,6 +253,7 @@ function start(bytes) {
   }
   function render() {
     if (lost || !sceneTarget) return;
+    updateTimeline();
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTarget.fb);
     gl.viewport(0, 0, sceneTarget.w, sceneTarget.h);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
@@ -218,16 +292,38 @@ function start(bytes) {
   }
   function tick(now) {
     if (!previous || now - previous >= 32) {
-      if (previous) elapsed += Math.min((now - previous) / 1000, .1);
+      elapsed = (now - startTime) / 1000;
       previous = now; render();
     }
     raf = requestAnimationFrame(tick);
   }
   function animate() {
     cancelAnimationFrame(raf); previous = 0;
-    if (!motion.matches && !document.hidden && !lost) raf = requestAnimationFrame(tick);
+    if ((!motion.matches || manualPlayback) && !document.hidden && !lost) raf = requestAnimationFrame(tick);
     else render();
   }
+  document.querySelector('#replay').addEventListener('click', () => {
+    startTime = performance.now(); elapsed = 0; manualPlayback = true;
+    cardRequest = null; cardFocused = false; card.hidden = true; readButton.hidden = true;
+    render(); animate();
+  });
+  readButton.addEventListener('click', () => {
+    if (cardRequest) return;
+    if (motion.matches && !manualPlayback) {
+      cardRequest = { reduced: true };
+    } else {
+      const current = freeRotation(elapsed), tau = Math.PI * 2;
+      const target = current.angle < .15 ? 0 : Math.ceil(current.angle / tau) * tau;
+      const distance = Math.max(0, target - current.angle);
+      const duration = Math.max(1.1, Math.min(4.2, distance / 1.3 + .65));
+      cardRequest = {
+        at: elapsed, angle: current.angle, target, duration,
+        velocity: Math.min(current.velocity, 3 * distance / duration)
+      };
+    }
+    readButton.hidden = true;
+    render();
+  });
   addEventListener('resize', resize);
   document.addEventListener('visibilitychange', animate);
   motion.addEventListener('change', animate);
@@ -245,5 +341,3 @@ loadGeometry().then(start).catch(error => {
   status.textContent = import.meta.env.DEV ? error.message : error.message.includes('WebGL 2') ? error.message :
     'Sahne açılamadı. Sayfayı yenileyip tekrar deneyin.';
 });
-
-

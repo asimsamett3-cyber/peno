@@ -10,13 +10,35 @@ export const projection = `
 uniform float worldH;
 uniform float aspect;
 uniform float time;
+uniform float turnAngle;
+uniform float lift;
+uniform float tilt;
+bool movesWithBouquet(vec3 p, float kind) {
+  if (kind == 11.0) return false; // Ice remains planted in the snow.
+  if ((kind == 2.0 || kind == 10.0) && p.y > 565.0) return false;
+  return true;
+}
+vec3 turnY(vec3 p) {
+  float c=cos(turnAngle), s=sin(turnAngle);
+  return vec3(c*p.x+s*p.z, p.y, -s*p.x+c*p.z);
+}
+vec3 tiltX(vec3 p) {
+  float c=cos(tilt), s=sin(tilt);
+  return vec3(p.x, c*p.y-s*p.z, s*p.y+c*p.z);
+}
 vec3 bend(vec3 p, float kind) {
+  if (!movesWithBouquet(p,kind)) return p;
   float rise = max(0.0, (528.0-p.y)/330.0);
   p.x += 3.0 * pow(rise,1.5) * sin(3.556-1.8*rise);
   p.x += 4.0 * pow(rise,1.4) * sin(time*.75 + p.y*.008);
   if (kind > 8.5 && kind < 9.5 && p.y > 528.0) {
     p.x += 3.0 * min(1.0,(p.y-528.0)/70.0) * sin(time*1.15 + p.y*.065);
   }
+  p=turnY(p);
+  p.y-=528.0;
+  p=tiltX(p);
+  p.y+=528.0;
+  p.y-=lift;
   return p;
 }
 vec4 projectPoint(vec3 p) {
@@ -31,6 +53,7 @@ in vec2 uv;
 out vec4 frag;
 uniform float worldH;
 uniform float aspect;
+uniform float lift;
 float drift(vec2 p) {
   return sin(.021*p.x + .9*sin(.013*p.y)) +
     .7*sin(.034*p.y+.012*p.x+1.3)+.35*sin(.071*p.x-.052*p.y);
@@ -49,7 +72,7 @@ void main() {
   }
   float d=drift(vec2(x,z));
   float pool=exp(-(x*x+z*z*.64)/72900.0)*smoothstep(-620.,-279.,z);
-  float contact=1.0-.65*exp(-(x*x+z*z*1.8)/1600.0);
+  float contact=1.0-.65*exp(-(x*x+z*z*1.8)/(1600.0+lift*25.0))*exp(-lift*.018);
   float grain=.5+.5*sin(x*.71+sin(z*.45))*sin(z*.63-x*.12);
   float light=clamp(.48+.12*d+.08*grain,0.,1.);
   vec3 col=mix(vec3(.19,.30,.54),vec3(.86,.93,1.),light);
@@ -68,8 +91,10 @@ out vec3 color;
 flat out float kind;
 void main() {
   kind = floor(normal.w*127.0+.5);
-  vec3 p=bend(position/32.0,kind);
-  vec3 n=normalize(normal.xyz);
+  vec3 original=position/32.0;
+  vec3 p=bend(original,kind);
+  vec3 n0=normalize(normal.xyz);
+  vec3 n=movesWithBouquet(original,kind) ? tiltX(turnY(n0)) : n0;
   if(n.z<0.0) n=-n;
   vec3 L=normalize(vec3(.0825,-.62,.56));
   vec3 back=normalize(vec3(.70,-.42,-.30));
@@ -78,7 +103,11 @@ void main() {
   float spec=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),26.);
   vec3 base=material.rgb*1.3;
   color=base*diffuse + rim*(.35+max(base.r,max(base.g,base.b)))*vec3(.59,.77,1.) + .23*spec*vec3(1.,.96,1.);
-  if(kind==2.0 || kind==11.0) color=base*(.96+.04*sin(time*1.4+p.x*.11+p.y*.07));
+  if(kind==2.0 || kind==10.0) {
+    float before=.45+.65*max(dot(n0,L),0.);
+    float after=.45+.65*max(dot(n,L),0.);
+    color=base*clamp(after/before,.6,1.5)*(.96+.04*sin(time*1.4+p.x*.11+p.y*.07));
+  }
   if(kind==11.0) color=base*(.55+.70*abs(dot(n,L)))+ .32*pow(abs(dot(n,normalize(L+vec3(0,0,1)))),12.)*vec3(.8,.9,1.);
   float far=clamp(length(p-vec3(0,345,0))/185.0,0.,1.);
   float cold=1.-smoothstep(-.05,.28,1.1-.9*far);
@@ -233,7 +262,3 @@ void main(){
   vec3 fg=min(c.rgb*1.18,vec3(1.));
   frag=vec4(mix(bg,fg,ink),1.);
 }`;
-
-
-
-

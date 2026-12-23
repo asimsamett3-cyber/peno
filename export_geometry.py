@@ -39,10 +39,10 @@ def main():
     base, local, normal, color, alpha, edge, near = b.ice
     add(base + local, normal, color, k.ICE_M, alpha)
 
-    # Sample the visible hemisphere of each berry and its snow cap.
-    count = 190
+    # Sample the complete surface so berries remain solid during rotation.
+    count = 380
     i = np.arange(count, dtype=np.float32)
-    z = (i + 0.5) / count
+    z = 1 - 2 * (i + 0.5) / count
     angle = i * np.pi * (3 - np.sqrt(5))
     r = np.sqrt(1 - z * z)
     normals = np.stack([r * np.cos(angle), r * np.sin(angle), z], axis=-1)
@@ -53,7 +53,9 @@ def main():
         owner = np.repeat(ids, count)
         n = np.tile(normals, (len(ids), 1))
         pos = b.berry_place[owner] + n * b.berry_radius[owner, None]
-        color = scene._berry_color(n, b.berry_out[owner], owner, glow[owner], cold[owner, None])
+        view_n = n.copy()
+        view_n[:, 2] = np.abs(view_n[:, 2])
+        color = scene._berry_color(view_n, b.berry_out[owner], owner, glow[owner], cold[owner, None])
         kind = np.where(b.berry_snow[owner], k.SNOW_M, k.BERRY_M)
         add(pos, n, color, kind)
 
