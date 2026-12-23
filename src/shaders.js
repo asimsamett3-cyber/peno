@@ -6,6 +6,40 @@ void main() {
   uv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
+export const giftVertex = `#version 300 es
+precision highp float;
+uniform vec3 giftCenter;
+uniform vec2 giftSize;
+uniform float giftPitch;
+uniform float worldH;
+uniform float aspect;
+out vec2 uv;
+void main() {
+  vec2 corners[6] = vec2[6](vec2(0.,0.),vec2(1.,0.),vec2(0.,1.),
+    vec2(0.,1.),vec2(1.,0.),vec2(1.,1.));
+  uv = corners[gl_VertexID];
+  vec2 local = (uv - .5) * giftSize;
+  float c = cos(giftPitch), s = sin(giftPitch);
+  vec3 p = giftCenter + vec3(local.x, -local.y*c, local.y*s);
+  float perspective = 1100. / (1100. - p.z);
+  gl_Position = vec4(2.*p.x*perspective/(worldH*aspect),
+    -2.*(p.y-408.)*perspective/worldH, -p.z/700., 1.);
+}`;
+
+export const giftFragment = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D giftTexture;
+uniform sampler2D sceneDepth;
+uniform vec2 viewport;
+out vec4 frag;
+void main() {
+  float depth = texture(sceneDepth, gl_FragCoord.xy / viewport).r;
+  if (gl_FragCoord.z > depth + .0015) discard;
+  frag = texture(giftTexture, uv);
+  if (frag.a < .02) discard;
+}`;
+
 export const projection = `
 uniform float worldH;
 uniform float aspect;
@@ -13,6 +47,15 @@ uniform float time;
 uniform float turnAngle;
 uniform float lift;
 uniform float tilt;
+uniform float paperOpen;
+float paperAngle(vec3 p, float kind) {
+  return kind == 8.0 ? paperOpen * .62 * smoothstep(0., 65., p.z) : 0.;
+}
+vec3 openPaper(vec3 p, float kind) {
+  float a = paperAngle(p, kind);
+  float y = p.y - 528.;
+  return vec3(p.x, 528. + cos(a)*y + sin(a)*p.z, -sin(a)*y + cos(a)*p.z);
+}
 bool movesWithBouquet(vec3 p, float kind) {
   if (kind == 11.0) return false; // Ice remains planted in the snow.
   if ((kind == 2.0 || kind == 10.0) && p.y > 565.0) return false;
@@ -28,6 +71,7 @@ vec3 tiltX(vec3 p) {
 }
 vec3 bend(vec3 p, float kind) {
   if (!movesWithBouquet(p,kind)) return p;
+  p = openPaper(p, kind);
   float rise = max(0.0, (528.0-p.y)/330.0);
   p.x += 3.0 * pow(rise,1.5) * sin(3.556-1.8*rise);
   p.x += 4.0 * pow(rise,1.4) * sin(time*.75 + p.y*.008);
@@ -94,6 +138,8 @@ void main() {
   vec3 original=position/32.0;
   vec3 p=bend(original,kind);
   vec3 n0=normalize(normal.xyz);
+  float paperRotation = paperAngle(original, kind);
+  n0.yz = mat2(cos(paperRotation), -sin(paperRotation), sin(paperRotation), cos(paperRotation)) * n0.yz;
   vec3 n=movesWithBouquet(original,kind) ? tiltX(turnY(n0)) : n0;
   if(n.z<0.0) n=-n;
   vec3 L=normalize(vec3(.0825,-.62,.56));

@@ -1,4 +1,5 @@
 import './style.css';
+import './card-glyphs.js';
 import { gunzipSync } from 'fflate';
 import scenePoints from '../scene-points.json';
 import * as shaders from './shaders.js';
@@ -60,6 +61,7 @@ function start(bytes) {
   const snow = program(shaders.snowVertex, shaders.snowFragment);
   const cells = program(shaders.screenVertex, shaders.cellsFragment);
   const glyph = program(shaders.screenVertex, shaders.glyphFragment);
+  const gift = program(shaders.giftVertex, shaders.giftFragment);
   const empty = gl.createVertexArray();
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -90,22 +92,27 @@ function start(bytes) {
     const fb = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    let rb;
+    let depthTex;
     if (depth) {
-      rb = gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+      depthTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, depthTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0,
+        gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
     }
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
       throw new Error('WebGL çizim alanı oluşturulamadı.');
     }
-    return { fb, tex, w, h, rb };
+    return { fb, tex, w, h, depthTex };
   }
   function release(t) {
     if (!t) return;
     gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex);
-    if (t.rb) gl.deleteRenderbuffer(t.rb);
+    if (t.depthTex) gl.deleteTexture(t.depthTex);
   }
   const words = ['', 'snowfall', 'kokina', 'ruscusleaf', 'stem', 'orange',
     'pinecone', 'gift', 'winterbouquet', 'happynewyear', 'snow', 'frozen', '*+.'];
@@ -133,6 +140,13 @@ function start(bytes) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
 
+  const giftCanvas = document.createElement('canvas');
+  giftCanvas.width = 408; giftCanvas.height = 234;
+  const giftInk = giftCanvas.getContext('2d');
+  const giftTexture = texture(408, 234, null);
+  const giftLayers = [...document.querySelectorAll('.card-glyphs, .ascii-message, .card-snow')];
+  document.documentElement.classList.add('webgl-gift');
+
   const sources = new Float32Array(64 * 4);
   function fillSources(list) {
     sources.fill(0);
@@ -140,28 +154,28 @@ function start(bytes) {
   }
   let sceneTarget, cellTarget, cols = 1, rows = 1, aspect = 1, worldH = 686;
   let pixelScale = 1, elapsed = 0, previous = 0, raf = 0, lost = false;
-  let startTime = performance.now(), turnAngle = 0, lift = 0, tilt = 0, manualPlayback = false;
-  let cardRequest = null, cardFocused = false;
+  let startTime = performance.now(), turnAngle = 0, lift = 0, tilt = 0, paperOpen = 0, manualPlayback = false;
+  let cardRequest = null, cardFocused = false, giftPose = null;
   const readButton = document.querySelector('#read-card');
   const card = document.querySelector('#gift-card');
-  const cardContent = card.querySelector('.card-content');
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   function smooth(x) {
     const u = Math.max(0, Math.min(1, x));
     return u * u * (3 - 2 * u);
   }
   function freeRotation(seconds) {
-    const t = Math.max(0, seconds - 5.2), ramp = 1.5, v = Math.min(1, t / ramp), speed = .48;
+    const t = Math.max(0, seconds - 2.2), ramp = 1.5, v = Math.min(1, t / ramp), speed = .48;
     return {
       angle: speed * (t < ramp ? ramp * (v ** 3 - .5 * v ** 4) : t - ramp / 2),
       velocity: speed * smooth(v)
     };
   }
   function updateTimeline() {
-    const rise = smooth((elapsed - 3) / 2.2);
-    lift = rise * (52 + 2.5 * Math.sin(Math.max(0, elapsed - 5.2) * 1.35));
+    const rise = smooth(elapsed / 2.2);
+    lift = rise * (52 + 2.5 * Math.sin(Math.max(0, elapsed - 2.2) * 1.35));
     turnAngle = freeRotation(elapsed).angle;
     tilt = 0;
+    paperOpen = 0;
     if (cardRequest && !cardRequest.reduced) {
       const r = cardRequest, since = elapsed - r.at;
       const u = Math.max(0, Math.min(1, since / r.duration));
@@ -169,14 +183,16 @@ function start(bytes) {
       turnAngle = r.angle + (r.target - r.angle) * smooth(u) +
         r.velocity * r.duration * (u ** 3 - 2 * u ** 2 + u);
       tilt = -.20 * smooth((since - .25) / 1.5);
+      paperOpen = smooth((since - r.duration * .75 - .1) / 1.1);
     } else if (cardRequest?.reduced) {
-      turnAngle = 0; lift = 0;
+      turnAngle = 0; lift = 0; paperOpen = 1;
     }
-    const showRead = !cardRequest && (elapsed >= 5.2 || (motion.matches && !manualPlayback));
+    const showRead = !cardRequest && (elapsed >= 2.2 || (motion.matches && !manualPlayback));
     if (readButton.hidden === showRead) readButton.hidden = !showRead;
     updateCard();
   }
   function updateCard() {
+    giftPose = null;
     if (!cardRequest) {
       if (!card.hidden) card.hidden = true;
       cardFocused = false;
@@ -187,8 +203,8 @@ function start(bytes) {
       (elapsed - r.at - r.duration * .75 - .65) / 2.4));
     if (raw <= 0) return;
     const progress = smooth(raw);
-    // Project the bouquet's front-center point using the same transforms as the shader.
-    let x = 0, y = 405, z = 92;
+    // Start at the front fold of the wrapping paper.
+    let x = 0, y = 473, z = 65;
     const rise = Math.max(0, (528 - y) / 330);
     x += 3 * rise ** 1.5 * Math.sin(3.556 - 1.8 * rise) +
       4 * rise ** 1.4 * Math.sin(elapsed * .75 + y * .008);
@@ -201,13 +217,23 @@ function start(bytes) {
     const perspective = 1100 / (1100 - z);
     const originX = .5 + x * perspective / (worldH * aspect);
     const originY = .5 + (y - 408) * perspective / worldH;
-    const destX = aspect > 1.15 ? .68 : .5, destY = aspect > 1.15 ? .37 : .31;
-    card.hidden = false;
-    card.style.left = (100 * (originX + (destX - originX) * progress)) + '%';
-    card.style.top = (100 * (originY + (destY - originY) * progress)) + '%';
-    card.style.opacity = smooth(raw / .24);
-    card.style.transform = `translate(-50%, -50%) perspective(850px) rotateX(${-65 * (1 - progress)}deg) rotateY(${-22 * (1 - progress)}deg) rotateZ(${-12 + 9 * progress}deg) scale(${.18 + .82 * progress})`;
-    cardContent.style.opacity = smooth((raw - .30) / .5);
+    if (card.hidden) card.hidden = false;
+    // Move a real plane from behind the wrapping paper toward the viewer.
+    // The scene depth buffer keeps the paper in front of the emerging card.
+    const startZ = -35, endZ = 420;
+    const startPerspective = 1100 / (1100 - startZ);
+    const endPerspective = 1100 / (1100 - endZ);
+    const startX = (originX - .5) * worldH * aspect / startPerspective;
+    const startY = 408 + (originY - .5) * worldH / startPerspective;
+    const endY = 408 + (.82 - .5) * worldH / endPerspective;
+    const widthPixels = Math.min(390, canvas.clientWidth * .86, canvas.clientHeight * .65);
+    const width = widthPixels / canvas.clientHeight * worldH / endPerspective;
+    giftPose = {
+      center: [startX * (1 - progress), startY + (endY - startY) * progress,
+        startZ + (endZ - startZ) * progress],
+      size: [width, width * 234 / 408],
+      pitch: -1.15 * (1 - progress)
+    };
     if (raw === 1 && !cardFocused) {
       cardFocused = true;
       card.focus({ preventScroll: true });
@@ -233,7 +259,7 @@ function start(bytes) {
   function f(p, n, v) { gl.uniform1f(p.loc(n), v); }
   function common(p) {
     f(p, 'worldH', worldH); f(p, 'aspect', aspect); f(p, 'time', elapsed);
-    f(p, 'turnAngle', turnAngle); f(p, 'lift', lift); f(p, 'tilt', tilt);
+    f(p, 'turnAngle', turnAngle); f(p, 'lift', lift); f(p, 'tilt', tilt); f(p, 'paperOpen', paperOpen);
   }
   function bindTexture(tex, unit, p, name) {
     gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -289,6 +315,29 @@ function start(bytes) {
     bindTexture(cellTarget.tex, 0, glyph, 'cells'); bindTexture(atlas, 1, glyph, 'atlas');
     gl.uniform2i(glyph.loc('grid'), cols, rows);
     screen();
+    if (giftPose) drawGift();
+  }
+  function drawGift() {
+    giftInk.clearRect(0, 0, 408, 234);
+    for (const layer of giftLayers) giftInk.drawImage(layer, 0, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, giftTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, giftCanvas);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    use(gift);
+    bindTexture(giftTexture, 0, gift, 'giftTexture');
+    bindTexture(sceneTarget.depthTex, 1, gift, 'sceneDepth');
+    gl.uniform3fv(gift.loc('giftCenter'), giftPose.center);
+    gl.uniform2fv(gift.loc('giftSize'), giftPose.size);
+    f(gift, 'giftPitch', giftPose.pitch);
+    f(gift, 'worldH', worldH); f(gift, 'aspect', aspect);
+    gl.uniform2f(gift.loc('viewport'), canvas.width, canvas.height);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(empty);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disable(gl.BLEND);
   }
   function tick(now) {
     if (!previous || now - previous >= 32) {

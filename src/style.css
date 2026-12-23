@@ -5,15 +5,14 @@ html, body, #experience { width: 100%; height: 100%; margin: 0; overflow: hidden
 #status { position: absolute; inset: 0; display: grid; place-items: center; color: #d6dce1; font: 14px system-ui, sans-serif; }
 #status[hidden] { display: none; }
 #gift-card {
-  position: absolute; z-index: 1; width: min(360px, 82vw); aspect-ratio: 1.62;
+  position: absolute; z-index: 1; width: min(390px, 86vw, 65vh); aspect-ratio: 408 / 234;
   display: grid; place-items: center; pointer-events: none; transform-origin: center;
-  color: #652b32; background: radial-gradient(ellipse at 30% 18%, #fff7df, transparent 65%),
-    linear-gradient(145deg, #f7e7c5, #dfc494 100%);
-  border: 1px solid #ad8754; border-radius: 5px;
-  box-shadow: 0 14px 40px #0009, inset 0 0 22px #a8773c45;
-  backface-visibility: hidden;
+  color: #ffe0a4; backface-visibility: hidden;
+  filter: drop-shadow(0 10px 16px #000b);
 }
 #gift-card[hidden] { display: none; }
+.webgl-gift #gift-card { opacity: 0; }
+.card-glyphs { position: absolute; inset: 0; width: 100%; height: 100%; }
 #read-card {
   position: absolute; z-index: 2; bottom: max(28px, env(safe-area-inset-bottom)); left: 50%;
   transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px;
@@ -28,15 +27,14 @@ html, body, #experience { width: 100%; height: 100%; margin: 0; overflow: hidden
 #read-card:focus-visible { outline: 2px solid #ffcf66; outline-offset: 4px; }
 @keyframes invite-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { #read-card { animation: none; } }
-#gift-card::before, #gift-card::after {
-  content: ""; position: absolute; pointer-events: none; border-radius: 3px;
+.card-content { position: absolute; inset: 0; text-align: center; }
+.ascii-message { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.card-content p {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-#gift-card::before { inset: 8px; border: 1px solid #a77c49; }
-#gift-card::after { inset: 12px; border: 1px solid #b493605c; }
-.card-content { width: 90%; display: grid; justify-items: center; gap: 7px; text-align: center; }
-.card-sprig { width: 76px; height: 22px; color: #8a3b3c; }
-.card-content p { margin: 0; font: italic 600 clamp(20px, 4.5vw, 31px)/1.2 Georgia, "Times New Roman", serif; }
-.card-rule { width: 48px; height: 1px; background: #a77c49; }
+.card-heart { display: inline-block; font-size: .9em; }
 #fullscreen, #replay { position: absolute; z-index: 2; top: max(16px, env(safe-area-inset-top)); width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #ffffff38; border-radius: 50%; background: #101914a6; color: #f2f4ed; cursor: pointer; }
 #fullscreen { right: max(16px, env(safe-area-inset-right)); }
 #replay { right: calc(max(16px, env(safe-area-inset-right)) + 52px); }

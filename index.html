@@ -11,19 +11,14 @@
   <main id="experience" aria-label="Hareketli kokina buketi">
     <canvas id="scene" role="img" aria-label="Kar yağışı ve sıcak ışıklarla canlanan üç boyutlu kokina buketi"></canvas>
     <section id="gift-card" aria-label="Sana özel kart" aria-live="polite" tabindex="-1" hidden>
+      <canvas class="card-glyphs" width="408" height="234" aria-hidden="true"></canvas>
       <div class="card-content">
-        <svg class="card-sprig" viewBox="0 0 100 28" fill="none" aria-hidden="true">
-          <path d="M8 20Q50 3 92 20M50 12L44 3M38 14L30 6M62 14L70 6" stroke="currentColor" stroke-width="1.5"/>
-          <g fill="currentColor">
-            <ellipse cx="25" cy="13" rx="7" ry="2.8" transform="rotate(28 25 13)"/>
-            <ellipse cx="34" cy="10" rx="6" ry="2.5" transform="rotate(38 34 10)"/>
-            <ellipse cx="75" cy="13" rx="7" ry="2.8" transform="rotate(-28 75 13)"/>
-            <ellipse cx="66" cy="10" rx="6" ry="2.5" transform="rotate(-38 66 10)"/>
-            <circle cx="46" cy="5" r="2.5"/><circle cx="53" cy="4" r="2.5"/><circle cx="50" cy="10" r="2.5"/>
-          </g>
-        </svg>
-        <p>Senin İçin Başak</p>
-        <span class="card-rule" aria-hidden="true"></span>
+        <canvas class="ascii-message" width="408" height="234" aria-hidden="true"></canvas>
+        <canvas class="card-snow" width="408" height="234" aria-hidden="true"></canvas>
+        <p aria-label="Sen benim çiçeğimsin, bu da senin çiçeğin ❤️">
+          <span class="ascii-line" aria-hidden="true">Sen benim çiçeğimsin,</span><br>
+          <span class="ascii-line" aria-hidden="true">bu da senin çiçeğin</span> <span class="card-heart" aria-hidden="true">❤️</span>
+        </p>
       </div>
     </section>
     <button id="read-card" type="button" hidden>
