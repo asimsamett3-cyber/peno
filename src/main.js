@@ -15,7 +15,7 @@ fullscreen.addEventListener('click', async () => {
   } catch { /* Fullscreen may be unavailable in an embedded browser. */ }
 });
 document.addEventListener('fullscreenchange', () => {
-  const label = document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekrana geç';
+  const label = document.fullscreenElement ? 'Tam Ekrandan Çık' : 'Tam Ekrana Geç';
   fullscreen.title = label;
   fullscreen.setAttribute('aria-label', label);
 });
@@ -183,7 +183,7 @@ function start(bytes) {
       turnAngle = r.angle + (r.target - r.angle) * smooth(u) +
         r.velocity * r.duration * (u ** 3 - 2 * u ** 2 + u);
       tilt = -.20 * smooth((since - .25) / 1.5);
-      paperOpen = smooth((since - r.duration * .75 - .1) / 1.1);
+      paperOpen = smooth(since / 1.25);
     } else if (cardRequest?.reduced) {
       turnAngle = 0; lift = 0; paperOpen = 1;
     }
@@ -200,39 +200,21 @@ function start(bytes) {
     }
     const r = cardRequest;
     const raw = r.reduced ? 1 : Math.max(0, Math.min(1,
-      (elapsed - r.at - r.duration * .75 - .65) / 2.4));
+      (elapsed - r.at - .12) / 2.4));
     if (raw <= 0) return;
     const progress = smooth(raw);
-    // Start at the front fold of the wrapping paper.
-    let x = 0, y = 473, z = 65;
-    const rise = Math.max(0, (528 - y) / 330);
-    x += 3 * rise ** 1.5 * Math.sin(3.556 - 1.8 * rise) +
-      4 * rise ** 1.4 * Math.sin(elapsed * .75 + y * .008);
-    const rx = Math.cos(turnAngle) * x + Math.sin(turnAngle) * z;
-    const rz = -Math.sin(turnAngle) * x + Math.cos(turnAngle) * z;
-    x = rx; y -= 528;
-    const ty = Math.cos(tilt) * y - Math.sin(tilt) * rz;
-    z = Math.sin(tilt) * y + Math.cos(tilt) * rz;
-    y = ty + 528 - lift;
-    const perspective = 1100 / (1100 - z);
-    const originX = .5 + x * perspective / (worldH * aspect);
-    const originY = .5 + (y - 408) * perspective / worldH;
     if (card.hidden) card.hidden = false;
-    // Move a real plane from behind the wrapping paper toward the viewer.
-    // The scene depth buffer keeps the paper in front of the emerging card.
-    const startZ = -35, endZ = 420;
-    const startPerspective = 1100 / (1100 - startZ);
-    const endPerspective = 1100 / (1100 - endZ);
-    const startX = (originX - .5) * worldH * aspect / startPerspective;
-    const startY = 408 + (originY - .5) * worldH / startPerspective;
-    const endY = 408 + (.82 - .5) * worldH / endPerspective;
+    // Begin completely below the viewport and rise toward the bouquet.
+    const giftZ = 420, perspective = 1100 / (1100 - giftZ);
     const widthPixels = Math.min(390, canvas.clientWidth * .86, canvas.clientHeight * .65);
-    const width = widthPixels / canvas.clientHeight * worldH / endPerspective;
+    const heightPixels = widthPixels * 234 / 408;
+    const startScreenY = 1 + heightPixels / canvas.clientHeight / 2 + .05;
+    const screenY = startScreenY + (.82 - startScreenY) * progress;
+    const width = widthPixels / canvas.clientHeight * worldH / perspective;
     giftPose = {
-      center: [startX * (1 - progress), startY + (endY - startY) * progress,
-        startZ + (endZ - startZ) * progress],
+      center: [0, 408 + (screenY - .5) * worldH / perspective, giftZ],
       size: [width, width * 234 / 408],
-      pitch: -1.15 * (1 - progress)
+      pitch: -.45 * (1 - progress)
     };
     if (raw === 1 && !cardFocused) {
       cardFocused = true;
@@ -378,7 +360,7 @@ function start(bytes) {
   motion.addEventListener('change', animate);
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault(); lost = true; cancelAnimationFrame(raf);
-    status.hidden = false; status.textContent = 'Çizim yeniden hazırlanıyor…';
+    status.hidden = false; status.textContent = 'Çizim Yeniden Hazırlanıyor…';
   });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
   resize(); animate(); status.hidden = true;
@@ -388,5 +370,5 @@ loadGeometry().then(start).catch(error => {
   console.error(error);
   status.hidden = false;
   status.textContent = import.meta.env.DEV ? error.message : error.message.includes('WebGL 2') ? error.message :
-    'Sahne açılamadı. Sayfayı yenileyip tekrar deneyin.';
+    'Sahne Açılamadı. Sayfayı Yenileyip Tekrar Deneyin.';
 });
